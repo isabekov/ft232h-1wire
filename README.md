@@ -74,6 +74,32 @@ The w1ftdi class contains lots of debugging information, so you can get a full b
  * examples/test1.py
    - Performs a search of the 1-wire bus and reports the devices found.
    - Uses C0 pin to communicate
+   - Runs at debug level 5, so the full output is about 640 lines. Shortened here:
+
+   ```
+   $ /usr/bin/python3 examples/test1.py
+   TEST 1: Perform Rom Search...
+   ...
+   DEBUG 3 1797952692.013836145, MPSSE: Open
+   DEBUG 3 1797952692.014311790, MPSSE: Sync
+   DEBUG 5 1797952692.014328480, MPSSE: Write: ab
+   DEBUG 5 1797952692.040172338, MPSSE: Read: faab
+   DEBUG 3 1797952692.040206909, MPSSE: Setup Clock
+   DEBUG 5 1797952692.040225029, MPSSE: Write: 8a978d
+   DEBUG 2 1797952692.040316105, 1Wire: Reset
+   DEBUG 5 1797952692.040350676, MPSSE: Write: 86000080ff0082fe008e01861f1c80ff0082fe018e0180ff0082fe008619048e0181838605188e018183
+   DEBUG 5 1797952692.056160450, MPSSE: Read: fffeffff
+   DEBUG 2 1797952692.056191683, 1Wire: Devices Present
+   DEBUG 1 1797952692.056201458, Search Start
+   ...
+   DEBUG 1 1797952694.120259285, Search Found: ROM 28:b4:2f:23:06:00:00:7b
+   DEBUG 3 1797952694.120294571, CRC Check returned: 00
+   DEBUG 1 1797952694.120312214, Search Complete
+   Found roms: ['28:b4:2f:23:06:00:00:7b']
+   DEBUG 3 1797952694.120338202, MPSSE: Max buffer: 236
+   DEBUG 3 1797952694.120478868, MPSSE: Closed. FTDI Released
+   TEST 1: Complete
+   ```
 
  * examples/test2.py
    - Performs a search of the 1-wire bus and then reads the temperature from any DS18B20 devices present.
@@ -99,9 +125,93 @@ The w1ftdi class contains lots of debugging information, so you can get a full b
    TEST 2: Complete
    ```
 
- * examples/fever-checker.py
+ * examples/sensor-info.py
+   - Shows the ROM, power mode, resolution, alarm limits and temperature of each DS18B20.
+   - Uses C0 pin to communicate
+
+   ```
+   $ /usr/bin/python3 examples/sensor-info.py
+   ROM:         28:b4:2f:23:06:00:00:7b
+   Power:       external
+   Resolution:  12 bit
+   Alarms:      low 70 C, high 75 C
+   Temperature: 23.625 C
+   Scratchpad:  7a:01:4b:46:7f:ff:06:10:0b
+   ```
+
+ * examples/resolution.py
+   - Compares the speed and precision of the 9, 10, 11 and 12 bit DS18B20 resolutions.
+   - Uses C0 pin to communicate
+
+   ```
+   $ /usr/bin/python3 examples/resolution.py
+   ROM 28:b4:2f:23:06:00:00:7b, currently 12 bit
+      9 bit:  23.5000 C  (step 0.5000 C, total read time 352 ms)
+     10 bit:  23.5000 C  (step 0.2500 C, total read time 416 ms)
+     11 bit:  23.6250 C  (step 0.1250 C, total read time 576 ms)
+     12 bit:  23.5625 C  (step 0.0625 C, total read time 864 ms)
+     Restored to 12 bit
+   ```
+
+ * examples/alarm.py
+   - Sets DS18B20 alarm limits, and uses an alarm search to find sensors outside them.
+   - Uses C0 pin to communicate
+
+   ```
+   $ /usr/bin/python3 examples/alarm.py
+   ROM 28:b4:2f:23:06:00:00:7b, current limits: low 70 C, high 75 C
+     Limits either side of the current temperature:
+     low 18 C, high 28 C, measured 23.625 C: ok
+     High limit below the current temperature:
+     low 18 C, high 21 C, measured 23.625 C: ALARM
+     Low limit above the current temperature:
+     low 25 C, high 28 C, measured 23.625 C: ALARM
+     Restored limits: low 70 C, high 75 C
+   ```
+
+ `resolution.py` and `alarm.py` restore the original settings when they finish, and never write to the sensor's EEPROM.
+
+ * examples/test-ibutton.py
+   - Performs an overdrive search, then changes the passwords, writes a page and reads pages on any DS1977 iButtons present.
+     **This overwrites the passwords and the first page of the iButton.**
+   - Uses C0 pin to communicate
+   - Output with only a DS18B20 connected, which doesn't support overdrive and is skipped:
+
+   ```
+   $ /usr/bin/python3 examples/test-ibutton.py
+   TEST 1: Perform Rom Search in OverDrive...
+   DEBUG 1 1797952719.407636881, 1Wire: Init
+   DEBUG 2 1797952719.407669067, 1Wire: Overdrive is disabled
+   DEBUG 2 1797952719.434391975, 1Wire: Reset
+   DEBUG 2 1797952719.450441837, 1Wire: Devices Present
+   DEBUG 2 1797952719.451705933, 1Wire: Overdrive is enabled
+   DEBUG 1 1797952719.451765537, Search Start
+   DEBUG 1 1797952719.451769829, Searching....
+   DEBUG 2 1797952719.451775551, 1Wire: Reset
+   DEBUG 2 1797952719.466287613, 1Wire: No Devices in Overdrive mode, trying standard reset
+   DEBUG 2 1797952719.466321945, 1Wire: Overdrive is disabled
+   DEBUG 2 1797952719.466441393, 1Wire: Reset
+   DEBUG 2 1797952719.481842518, 1Wire: Devices Present
+   DEBUG 1 1797952721.530056715, Search Found: ROM 28:b4:2f:23:06:00:00:7b
+   DEBUG 1 1797952721.530157328, Search Complete
+   Found roms: ['28:b4:2f:23:06:00:00:7b']
+   TEST 1: Complete
+   TEST 2: Read Version, change passwords
+   ROM 28:b4:2f:23:06:00:00:7b is NOT a DS1977, Skipping.
+   TEST 2: Complete
+   TEST 3: Write a page
+   ROM 28:b4:2f:23:06:00:00:7b is NOT a DS1977, Skipping.
+   TEST 3: Complete
+   TEST 4: Read a page
+   TEST 4: Complete
+   ```
+
+ * examples/af-test1.py
+   - Same as test1.py, but uses the modified Adafruit_GPIO library. No sample output, see [Requirements](#requirements).
+
+ * examples/fever-check.py
    - Uses a modified Adafruit_GPIO library to talk to a DS18B20 over 1-wire, and control some LEDs with standard GPIO, and update an I2C Seven Segment display with the temperature reading. See the wiring diagram:
 
   ![Fever-Check Diagram](resources/fever-check-diagram.png)
 
-
+   - No sample output, see [Requirements](#requirements).

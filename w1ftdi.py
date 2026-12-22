@@ -15,6 +15,7 @@ import struct
 
 FT232H_VID = 0x0403   # Default FTDI FT232H vendor ID
 FT232H_PID = 0x6014   # Default FTDI FT232H product ID
+USB_PACKET = 64       # Packet size at full speed (high speed is a multiple: 512)
 DEBUG = 0             # level 0 to 5
 OVERDRIVE = False     # Should Overdrive be used?
 
@@ -155,6 +156,16 @@ class W1ftdi(object):
             return
         self._debug(5, "MPSSE: Write: " + "".join("{:02x}".format(c) for c in data))
         ftdi.write_data(self._ctx, data)
+
+    # Write the commands for a single 1-wire time slot. The MPSSE can pause between
+    # USB packets, which would stretch a slot that spans two of them and corrupt the
+    # bit. Pad with a harmless command (0x85, loopback off) to start on a new packet.
+    def _write_slot(self, commands):
+        if self._buffer and self._output is not None:
+            space = USB_PACKET - len(self._output) % USB_PACKET
+            if space < len(commands):
+                self._write(b'\x85' * space)
+        self._write(commands)
 
     # Read data from the FTDI MPSSE engine
     def _read(self, length, timeout=5):
@@ -372,13 +383,13 @@ class W1ftdi(object):
         else:
             commands = self.clock_C + self.low + self.delay + self.high + self.clock_D + self.delay
 
-        self._write(commands)
+        self._write_slot(commands)
 
     def read_command(self, bits=1):
         for i in range(bits):
             commands = self.clock_A + self.low + self.delay + self.high + self.clock_E +\
                        self.delay + self.read_gpio + self.clock_F + self.delay
-            self._write(commands)
+            self._write_slot(commands)
 
     def read_response(self, bits=1):
         states = []
@@ -497,16 +508,23 @@ class W1ftdi(object):
         self.write_byte(0xa5)
 
     # Search for ROMs on the 1-wire bus
-    def search_roms(self):
+    def search_roms(self, command=0xf0):
         roms_found = []
         partials = [ [] ]
         self._debug(1, "Search Start")
         while len(partials) > 0:
             self._debug(1, "Searching....")
             rom = partials.pop()
-            roms_found.append( self.bytes2string(self._search(rom, partials)) )
+            found = self._search(rom, partials, command)
+            if found is not None:
+                roms_found.append( self.bytes2string(found) )
         self._debug(1, "Search Complete")
         return roms_found
+
+    # Search for devices with their alarm flag set. Returns an empty list if there
+    # are no alarms.
+    def search_alarms(self):
+        return self.search_roms(0xec)
 
     # When replaying the partial rom, flush the search out to the MPSSE every 10 bits
     # improves performance.
@@ -516,14 +534,14 @@ class W1ftdi(object):
         return 0
 
     # Do the search for each partial ROM
-    def _search(self, rom=[], partials=[]):
+    def _search(self, rom=[], partials=[], command=0xf0):
 
         if self.reset() is False:
             return
 
         # Dump any partial rom to the MPSSE in 10bit chunks
         self.enable_command_buffer()
-        self.write_byte(0xf0)
+        self.write_byte(command)
         count = 0
         for bit in rom:
             if count == 10:
@@ -548,6 +566,10 @@ class W1ftdi(object):
                 partials.append( np )
                 rom.append(False)
                 self.write_bit(False)
+            elif command == 0xec and len(rom) == 0:
+                # Nobody answered the first bit of an alarm search: no alarms
+                self._debug(1, "Search: No devices in alarm state")
+                return None
             else:
                 self._debug(1, "Search Fail: Unexpected end of Device Search. No Response from slaves")
                 raise Exception("Search Failed. Device Comms Interrupted")
