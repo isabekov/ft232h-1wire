@@ -12,6 +12,20 @@ Created using hints and examples from Adafruits GPIO library, and Neenars PyDigi
  * [Adafruit GPIO](https://github.com/adafruit/Adafruit_Python_GPIO)
  * [PyDigiTemp](https://github.com/neenar/pydigitemp)
 
+## Requirements
+
+Python 3 and the libftdi 1.5 Python bindings. On Debian/Ubuntu:
+
+```sh
+sudo apt install python3-ftdi1
+```
+
+The package installs for the system Python, so a virtual environment won't normally see it. In that case run the scripts
+with `/usr/bin/python3`, e.g. `/usr/bin/python3 examples/test1.py`.
+
+The `af-test1.py` and `fever-check.py` examples also need the Adafruit GPIO fork linked above, which is still Python 2 only
+and must be ported before they will run.
+
 ## Specification Docs
 
 ### FTDI - MPSSE
@@ -51,14 +65,6 @@ You will need to provide a pull-up resistor on the GPIO line which you want to u
 
 The pin number is mapped to the table 3.10 in [FT232 datasheet](https://ftdichip.com/wp-content/uploads/2020/07/DS_FT232H.pdf). The label on the board is then taken from **FT232H Pin Descriptions** from the same document. For example pin *GPIOL3* has pin number *20* and it's name is *ADBUS7*. From this the *AD7* name is created.
 
-## Requirements
-
-```
-sudo apt install python3-ftdi1
-pip install ctypes-ftdi1
-export PYTHONPATH=$PWD
-```
-
 ## Examples
 
 See test files in examples folder for usage.
@@ -72,6 +78,26 @@ The w1ftdi class contains lots of debugging information, so you can get a full b
  * examples/test2.py
    - Performs a search of the 1-wire bus and then reads the temperature from any DS18B20 devices present.
    - Uses C0 pin to communicate
+
+   ```
+   $ /usr/bin/python3 examples/test2.py
+   TEST 1: Perform Rom Search...
+   DEBUG 1 1797947403.422748327, 1Wire: Init
+   DEBUG 1 1797947403.465185165, Search Start
+   DEBUG 1 1797947403.465216160, Searching....
+   DEBUG 1 1797947405.529341221, Search Found: ROM 28:b4:2f:23:06:00:00:7b
+   DEBUG 1 1797947405.529417753, Search Complete
+   Found roms: ['28:b4:2f:23:06:00:00:7b']
+   TEST 1: Complete
+   TEST 2: Read Temperature
+   ROM 28:b4:2f:23:06:00:00:7b is a DS18B20, reading Temperature
+   DEBUG 1 1797947405.549461842, 1Wire: Init
+   DEBUG 1 1797947405.584848642, TEMP: Waiting for measurement
+   DEBUG 1 1797947406.771100998, TEMP: Resolution: 12 bit
+   DEBUG 1 1797947406.771157026, TEMP: Data: 98:01:4b:46:7f:ff:08:10:22
+   Temp 25.5 C
+   TEST 2: Complete
+   ```
 
  * examples/fever-checker.py
    - Uses a modified Adafruit_GPIO library to talk to a DS18B20 over 1-wire, and control some LEDs with standard GPIO, and update an I2C Seven Segment display with the temperature reading. See the wiring diagram:

@@ -1,12 +1,13 @@
-#!/usr/bin/python
+#!/usr/bin/env python3
 
 # 1-wire over FT232H
 #
 # https://www.maximintegrated.com/en/app-notes/index.mvp/id/126
 # https://www.maximintegrated.com/en/app-notes/index.mvp/id/187
 
+import os
 import sys
-sys.path.append("..")
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 from w1ftdi import W1ftdi
 from ds1977 import Ds1977
@@ -26,7 +27,7 @@ roms = None
 if w1.reset():
     w1.skip_rom_od()
     roms = w1.search_roms()
-    print(("Found roms: {}".format(roms)))
+    print("Found roms: {}".format(roms))
 w1.close()
 print("TEST 1: Complete")
 
@@ -36,49 +37,49 @@ if roms is None:
 print("TEST 2: Read Version, change passwords")
 for rom in roms:
     if rom[0:2] == "37":
-        print(("ROM {} is a DS1977, reading Version".format(rom)))
+        print("ROM {} is a DS1977, reading Version".format(rom))
         ds = Ds1977(pin, debug, rom, pullup=pullup)
-        print(("Version: {:d}".format( ds.get_version() )))
+        print("Version: {:d}".format( ds.get_version() ))
         ds.change_passwords("QWERTYUI","qwertyui","qwertyui")
         #ds.enable_passwords(False, "qwertyui")
         ds.close()
     else:
-        print(("ROM {} is NOT a DS1977, Skipping.".format(rom)))
+        print("ROM {} is NOT a DS1977, Skipping.".format(rom))
 print("TEST 2: Complete")
 
 print("TEST 3: Write a page")
 for rom in roms:
     if rom[0:2] == "37":
-        print(("ROM {} is a DS1977".format(rom)))
+        print("ROM {} is a DS1977".format(rom))
         ds = Ds1977(pin, debug, rom)
         data = 'DEADBEEF' * 8
-        print(("Writing data to SP: {}".format(data)))
+        print("Writing data to SP: {}".format(data))
         if ds.write_scratchpad(0x00,0x00,data):
             print("Page written and verified")
         data = ds.read_scratchpad(64)
-        print(("Reading back SP: {}".format(data[3])))
+        print("Reading back SP: {}".format(data[3].decode('latin-1')))
         print("Copying data to EEPROM")
         ds.copy_scratchpad(0x00, 0x00, 63, "password" )
         ds.close()
     else:
-        print(("ROM {} is NOT a DS1977, Skipping.".format(rom)))
+        print("ROM {} is NOT a DS1977, Skipping.".format(rom))
 print("TEST 3: Complete")
 
 print("TEST 4: Read a page")
 for rom in roms:
     if rom[0:2] == "37":
-        print(("ROM {} is a DS1977".format(rom)))
+        print("ROM {} is a DS1977".format(rom))
         ds = Ds1977(pin, debug, rom)
         pages = ds.read_memory(0x00, 0x00, "password", 1)
-        print(("Read a single page: {}".format(pages[0])))
+        print("Read a single page: {}".format(pages[0].decode('latin-1')))
         pages = ds.read_memory(0x1f, 0x00, "password", 1)
-        print(("Read half a page: {}".format(pages[0])))
+        print("Read half a page: {}".format(pages[0].decode('latin-1')))
         pages = ds.read_memory(0x00, 0x00, "password", 2)
-        print(("Read two pages 1/2: {}".format(pages[0])))
-        print(("Read two pages 2/2: {}".format(pages[1])))
+        print("Read two pages 1/2: {}".format(pages[0].decode('latin-1')))
+        print("Read two pages 2/2: {}".format(pages[1].decode('latin-1')))
         pages = ds.read_pages(506, "password", 0)
         for page in pages:
-            print(("Page: {}".format(page)))
+            print("Page: {}".format(page.decode('latin-1')))
         ds.close()
 print("TEST 4: Complete")
 

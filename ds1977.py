@@ -1,4 +1,4 @@
-#!/usr/bin/python
+#!/usr/bin/env python3
 
 # 1-wire over FT232H
 # DS1977 32KB iButton (with password) 
@@ -75,7 +75,7 @@ class Ds1977(W1ftdi):
             raise Exception("Memory pages are 64 bytes, your data is too long!")
         else:
             if type(data) is str:
-                data = bytearray( data )
+                data = self.str2bytes( data )
             self._write_scratchpad(ta1, ta2, data)
             if len(data) == 64:
                 # Verify the CRC only if we wrote the entire page
@@ -119,7 +119,7 @@ class Ds1977(W1ftdi):
             self.write_byte( ta2 )
             self.write_byte( esb )
             self.write_bytes( password )
-            if self.pullup_and_check(10) is not 0xaa:
+            if self.pullup_and_check(10) != 0xaa:
                 raise Exception("Copy Scratchpad Failed!")
 
     def clear_scratchpad(self, length):
@@ -148,7 +148,7 @@ class Ds1977(W1ftdi):
             self.write_byte( ta1 )
             self.write_byte( ta2 )
             self.write_bytes( password )
-            first_page = int(((ta2<<8)+ta1) / (self._page_length + 1))
+            first_page = ((ta2<<8)+ta1) // (self._page_length + 1)
             if pages == 0:
                 pages = self._pages - first_page 
             page_offset = ((ta2<<8)+ta1) % (self._page_length + 1)
@@ -156,7 +156,7 @@ class Ds1977(W1ftdi):
             responses = []
             for i in range(pages):
                 self.enable_command_buffer()
-                response = chr( self.pullup_and_check(5) )
+                response = bytearray(( self.pullup_and_check(5), ))
                 response += self.read_bytes(length)
                 crc = self.read_bytes(2)
                 crc[0] ^= 0xff
@@ -184,7 +184,7 @@ class Ds1977(W1ftdi):
             self.write_byte( ta1 )
             self.write_byte( ta2 )
             self.write_bytes( password )
-            if self.pullup_and_check(5) is not 0xaa:
+            if self.pullup_and_check(5) != 0xaa:
                 raise Exception("Verify Password Failed {:x}{:x}!".format(ta1,ta2))
 
     # change passwords, this will disable the password control first.
@@ -202,7 +202,7 @@ class Ds1977(W1ftdi):
         
         # Send both passwords to scratchpad
         self._debug(1, "Sending passwords to Scratchpad")
-        data = bytearray(read_access + full_access)
+        data = self.str2bytes(read_access) + self.str2bytes(full_access)
         self._write_scratchpad(self.read, self.passwd, data)
 
         # Verify the Scratchpad
@@ -214,15 +214,15 @@ class Ds1977(W1ftdi):
 
         # copy scratchpad to password store
         self._debug(1, "Copying passwords to Register")
-        self.copy_scratchpad(self.read, self.passwd, 0x0f, bytearray(current) )
+        self.copy_scratchpad(self.read, self.passwd, 0x0f, self.str2bytes(current) )
 
         # verify read password stored correctly
         self._debug(1, "Verify READ Password")
-        self._verify_password(self.read, self.passwd, bytearray(read_access) )
+        self._verify_password(self.read, self.passwd, self.str2bytes(read_access) )
 
         # verify write password stored correctly
         self._debug(1, "Verify WRITE Password")
-        self._verify_password(self.write, self.passwd, bytearray(full_access) )
+        self._verify_password(self.write, self.passwd, self.str2bytes(full_access) )
 
         # Clear the passwords from the SP
         self._debug(1, "Clearing Scratchpad")
@@ -245,7 +245,7 @@ class Ds1977(W1ftdi):
 
         # copy scratchpad to password store
         self._debug(1, "Copying CTRL flag to Register")
-        self.copy_scratchpad(self.ctrl, self.passwd, 0x10, bytearray(password) )
+        self.copy_scratchpad(self.ctrl, self.passwd, 0x10, self.str2bytes(password) )
 
         
 

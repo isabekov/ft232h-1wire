@@ -1,4 +1,4 @@
-#!/usr/bin/python
+#!/usr/bin/env python3
 
 # 1-wire over FT232H
 # DS18B20 Temp Sensor

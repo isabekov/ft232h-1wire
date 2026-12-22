@@ -1,4 +1,4 @@
-#!/usr/bin/python
+#!/usr/bin/env python3
 #
 # Test using the Adafruit GPIO Library modified to support 1-wire, see:
 # https://github.com/TuxInvader/Adafruit_Python_GPIO
@@ -32,7 +32,7 @@ owm.set_pin(7, True, False)
 # Search for devices on the 1-Wire bus
 if owm.reset():
     roms = owm.search_roms()
-    print(("Found roms: {}".format(roms)))
+    print("Found roms: {}".format(roms))
 print("TEST 1: Complete")
 
 # Close FTDI

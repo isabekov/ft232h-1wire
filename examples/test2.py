@@ -1,12 +1,13 @@
-#!/usr/bin/python
+#!/usr/bin/env python3
 
 # 1-wire over FT232H
 #
 # https://www.maximintegrated.com/en/app-notes/index.mvp/id/126
 # https://www.maximintegrated.com/en/app-notes/index.mvp/id/187
 
+import os
 import sys
-sys.path.append("..")
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 from w1ftdi import W1ftdi
 from ds18b20 import Ds18b20
@@ -22,18 +23,18 @@ w1.setup_clock()
 
 if w1.reset():
     roms = w1.search_roms()
-    print(("Found roms: {}".format(roms)))
+    print("Found roms: {}".format(roms))
 w1.close()
 print("TEST 1: Complete")
 
 print("TEST 2: Read Temperature")
 for rom in roms:
     if rom[0:2] == "28":
-        print(("ROM {} is a DS18B20, reading Temperature".format(rom)))
+        print("ROM {} is a DS18B20, reading Temperature".format(rom))
         ds = Ds18b20(pin, debug, rom)
         celsius = ds.get_temp()
-        print(("Temp {} C".format(celsius)))
+        print("Temp {} C".format(celsius))
         ds.close()
     else:
-        print(("ROM {} is NOT a DS18B20, Skipping.".format(rom)))
+        print("ROM {} is NOT a DS18B20, Skipping.".format(rom))
 print("TEST 2: Complete")

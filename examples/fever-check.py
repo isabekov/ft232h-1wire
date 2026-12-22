@@ -1,4 +1,4 @@
-#!/usr/bin/python
+#!/usr/bin/env python3
 #
 # Test using the Adafruit GPIO Library modified to support 1-wire, see:
 # https://github.com/TuxInvader/Adafruit_Python_GPIO
@@ -91,7 +91,7 @@ while len(set(settled)) != 1:
     data = owm.read_bytes(9)
 
     # Check the CRC on the data:
-    if owm.crc(data) is not 0x00:
+    if owm.crc(data) != 0x00:
         raise Exception("CRC Check Failed")
 
     # Calculate the temp based on the current resolution
@@ -108,7 +108,7 @@ while len(set(settled)) != 1:
     else:
         raise Exception("Unknown Resolution")
 
-    print(("Temperature: {:.2f}C".format(temperature)))
+    print("Temperature: {:.2f}C".format(temperature))
     led.clear()
     led.print_float(temperature, decimal_digits=2)
     led.write_display()

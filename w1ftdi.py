@@ -1,4 +1,4 @@
-#!/usr/bin/python
+#!/usr/bin/env python3
 
 # 1-wire over FT232H
 #
@@ -12,7 +12,6 @@ import time
 import ftdi1 as ftdi
 import math
 import struct
-import codecs
 
 FT232H_VID = 0x0403   # Default FTDI FT232H vendor ID
 FT232H_PID = 0x6014   # Default FTDI FT232H product ID
@@ -72,7 +71,7 @@ class W1ftdi(object):
     # Debug function
     def _debug(self, level, msg):
         if self._dbg >= level:
-            print(("DEBUG {} {:.9f}, {}".format(level, time.time(), msg)))
+            print("DEBUG {} {:.9f}, {}".format(level, time.time(), msg))
 
     # Remove the kernels FTDI Serial modules
     def _rmmod(self):
@@ -145,16 +144,17 @@ class W1ftdi(object):
             self._output = None
 
     # Write data to the FTDI MPSSE engine
-    def _write(self, string):
+    def _write(self, data):
+        data = bytes(data)
         if self._buffer:
             if self._output is None:
-                self._output = string
+                self._output = data
             else:
-                self._output += string
+                self._output += data
             self._debug(5, "MPSSE: Buffering: " + "".join("{:02x}".format(c) for c in self._output))
             return
-        self._debug(5, "MPSSE: Write: " + "".join("{:02x}".format(c) for c in string))
-        ftdi.write_data(self._ctx, string)
+        self._debug(5, "MPSSE: Write: " + "".join("{:02x}".format(c) for c in data))
+        ftdi.write_data(self._ctx, data)
 
     # Read data from the FTDI MPSSE engine
     def _read(self, length, timeout=5):
@@ -251,12 +251,11 @@ class W1ftdi(object):
         #     chr((self._direction >> 8) & 0xFF)]) # High Direction
         commands = bytes([
             0x80,                                # write low bytes
-            self._level & 0xFF,             # Low Level
-            self._direction & 0xFF,         # Low Direction
+            self._level & 0xFF,                  # Low Level
+            self._direction & 0xFF,              # Low Direction
             0x82,                                # Read high bytes
-            (self._level >> 8) & 0xFF,      # High Level
-            (self._direction >> 8) & 0xFF]) # High Direction
-        #commands = bytes([0x80, chr(self._level & 0xFF), chr(self._direction & 0xFF), 0x82, chr((self._level >> 8) & 0xFF), chr((self._direction >> 8) & 0xFF)])
+            (self._level >> 8) & 0xFF,           # High Level
+            (self._direction >> 8) & 0xFF])      # High Direction
         return commands
 
     # Write the GPIO to the MPSSE
@@ -306,7 +305,7 @@ class W1ftdi(object):
         self._write(commands)
         present = self._read(4)
 
-        if present == '\xff'*4:
+        if present == b'\xff'*4:
             if self._od:
                 self._debug(2, "1Wire: No Devices in Overdrive mode, trying standard reset");
                 self._reset_clocks(False)
@@ -347,15 +346,15 @@ class W1ftdi(object):
         #       commands = up + wait_signal + down
         #   self.flush_command_buffer()
         #   self._debug(2, "1Wire: Pullup Waiting for Signal")
-        #   self._write( str( commands ) )
+        #   self._write( commands )
         #else:
 
         self._debug(2, "1Wire: Pullup Sleeping for {}ms".format(ms))
         if up is not None:
-            self._write(str(up))
+            self._write(up)
             self.flush_command_buffer()
             time.sleep( secs )
-            self._write(str(down))
+            self._write(down)
         else:
             self.flush_command_buffer()
             time.sleep( secs )
@@ -386,7 +385,7 @@ class W1ftdi(object):
         read = self._read(2 * bits)
         for i in range(0,2*bits,2):
             bit = bytearray([read[i], read[i+1]])
-            states.append( struct.unpack("H", bit)[0] >> self.pin & 0o1 )
+            states.append( struct.unpack("H", bit)[0] >> self.pin & 1 )
             self._debug(4, "1Wire: Read Bit: {:02x}{:02x} - Pin: {} is {}".format(bit[0],bit[1], self.pin, states[-1]))
         if bits == 1:
             return states.pop()
@@ -412,7 +411,7 @@ class W1ftdi(object):
     # write multiple bytes to the bus
     def write_bytes(self, data):
         if type(data) is str:
-            data = bytearray( data )
+            data = self.str2bytes( data )
         try:
             for byte in data:
                 self.write_byte(byte)
@@ -562,7 +561,7 @@ class W1ftdi(object):
             complete[i] = byte
 
         self._debug( 1, "Search Found: ROM {}".format( self.bytes2string(complete)))
-        if self.crc(complete) is not 0x00:
+        if self.crc(complete) != 0x00:
             raise Exception("CRC Check Failed")
         return complete
 
@@ -572,7 +571,13 @@ class W1ftdi(object):
 
     # Convert a hexadecimal string to bytes
     def string2bytes(self, string):
-        return bytearray(codecs.decode(string.replace(":",""),"hex"))
+        return bytearray.fromhex(string.replace(":",""))
+
+    # Convert text (or any bytes-like data) to raw bytes, one byte per character
+    def str2bytes(self, data):
+        if isinstance(data, str):
+            data = data.encode("latin-1")
+        return bytearray(data)
 
     # Calculate CRC, result should be 0x00
     def crc(self, data, bits=8):
