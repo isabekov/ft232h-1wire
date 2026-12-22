@@ -197,7 +197,8 @@ class W1ftdi(object):
     # Open the FTDI and prepare the MPSSE engine for use.
     def open(self, usb_reset=True):
         self._debug(3, "MPSSE: Open")
-        ftdi.usb_open(self._ctx, FT232H_VID, FT232H_PID)
+        if ftdi.usb_open(self._ctx, FT232H_VID, FT232H_PID) < 0:
+            raise Exception("Can't open FT232H: {}".format(ftdi.get_error_string(self._ctx)))
         if usb_reset:
             ftdi.usb_reset(self._ctx)
         ftdi.read_data_set_chunksize(self._ctx, 65535)
